@@ -8,6 +8,7 @@ namespace SohbetUygulamasi.Modeller
     {
         public MesajTuru Tur { get; set; }
         public string Gonderen { get; set; }
+        public string Alici { get; set; }
         public string Metin { get; set; }
         public DateTime Zaman { get; set; }
         public List<string> Kullanicilar { get; set; }
@@ -34,6 +35,10 @@ namespace SohbetUygulamasi.Modeller
             {
                 case MesajTuru.Genel:
                     return "[" + SaatYazisi + "] " + Gonderen + ": " + Metin;
+                case MesajTuru.Ozel:
+                    return "[" + SaatYazisi + "] (Özel) " + Gonderen + " -> " + Alici + ": " + Metin;
+                case MesajTuru.Duyuru:
+                    return "[" + SaatYazisi + "] [Duyuru] " + Metin;
                 default:
                     return "[" + SaatYazisi + "] * " + Metin;
             }

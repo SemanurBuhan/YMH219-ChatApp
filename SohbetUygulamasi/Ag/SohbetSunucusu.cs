@@ -139,6 +139,9 @@ namespace SohbetUygulamasi.Ag
                     KayitOlustu?.Invoke(genel.ToString());
                     await HerkeseGonderAsync(genel);
                     break;
+                case MesajTuru.Ozel:
+                    await OzelMesajGonderAsync(istemci, mesaj);
+                    break;
             }
             return true;
         }
@@ -188,6 +191,34 @@ namespace SohbetUygulamasi.Ag
                 return "\"" + ad + "\" kullanıcı adı şu an kullanılıyor, başka bir ad seçin.";
             }
             return null;
+        }
+
+        private async Task OzelMesajGonderAsync(BagliIstemci gonderen, Mesaj gelen)
+        {
+            BagliIstemci alici = KatilanIstemciler().FirstOrDefault(i => i.KullaniciAdi == gelen.Alici);
+            if (alici == null)
+            {
+                await GuvenliGonderAsync(gonderen, new Mesaj(MesajTuru.Sistem, "Sunucu", gelen.Alici + " çevrimiçi değil, özel mesaj gönderilemedi."));
+                return;
+            }
+
+            Mesaj ozel = new Mesaj(MesajTuru.Ozel, gonderen.KullaniciAdi, gelen.Metin.Trim());
+            ozel.Alici = alici.KullaniciAdi;
+            MesajiSay(gonderen);
+            KayitOlustu?.Invoke(ozel.ToString());
+
+            await GuvenliGonderAsync(alici, ozel);
+            if (alici != gonderen)
+            {
+                await GuvenliGonderAsync(gonderen, ozel);
+            }
+        }
+
+        public async Task DuyuruGonderAsync(string metin)
+        {
+            Mesaj duyuru = new Mesaj(MesajTuru.Duyuru, "Sunucu", metin);
+            KayitOlustu?.Invoke(duyuru.ToString());
+            await HerkeseGonderAsync(duyuru);
         }
 
         private void MesajiSay(BagliIstemci istemci)

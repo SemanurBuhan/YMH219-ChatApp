@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Drawing;
 using System.Net.Sockets;
 using System.Windows.Forms;
 using SohbetUygulamasi.Ag;
+using SohbetUygulamasi.Yardimcilar;
 
 namespace SohbetUygulamasi
 {
@@ -20,6 +23,9 @@ namespace SohbetUygulamasi
             sunucu.IstemcilerDegisti += Sunucu_IstemcilerDegisti;
             FormClosing += SunucuFormu_FormClosing;
             DurumuGuncelle();
+            btnDuyuru.Click += BtnDuyuru_Click;
+            txtDuyuru.KeyDown += TxtDuyuru_KeyDown;
+            btnKayitKaydet.Click += BtnKayitKaydet_Click;
         }
 
         private void BtnBaslat_Click(object sender, EventArgs e)
@@ -53,6 +59,7 @@ namespace SohbetUygulamasi
             btnBaslat.Enabled = !calisiyor;
             btnDurdur.Enabled = calisiyor;
             nudPort.Enabled = !calisiyor;
+            btnDuyuru.Enabled = calisiyor;
 
             if (calisiyor)
             {
@@ -92,6 +99,64 @@ namespace SohbetUygulamasi
 
             lblIstemciSayisi.Text = "İstemci: " + lvIstemciler.Items.Count;
             lblToplamMesaj.Text = "Mesaj: " + sunucu.ToplamMesaj;
+        }
+
+        private async void BtnDuyuru_Click(object sender, EventArgs e)
+        {
+            string metin = txtDuyuru.Text.Trim();
+            if (metin.Length == 0)
+            {
+                return;
+            }
+            if (sunucu.KatilanIstemciler().Count == 0)
+            {
+                MessageBox.Show("Şu an bağlı istemci yok, duyuru gönderilecek kimse bulunamadı.", "Duyuru",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            txtDuyuru.Clear();
+            await sunucu.DuyuruGonderAsync(metin);
+        }
+
+        private void TxtDuyuru_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Enter)
+            {
+                e.SuppressKeyPress = true;
+                BtnDuyuru_Click(sender, e);
+            }
+        }
+
+        private void BtnKayitKaydet_Click(object sender, EventArgs e)
+        {
+            if (lstKayitlar.Items.Count == 0)
+            {
+                MessageBox.Show("Kaydedilecek kayıt yok.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            dlgKaydet.FileName = "sunucu_kayitlari_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+            if (dlgKaydet.ShowDialog() != DialogResult.OK)
+            {
+                return;
+            }
+
+            List<string> satirlar = new List<string>();
+            foreach (object kayit in lstKayitlar.Items)
+            {
+                satirlar.Add(kayit.ToString());
+            }
+
+            try
+            {
+                DosyaKaydedici.TxtKaydet(dlgKaydet.FileName, "Sohbet Sunucusu Kayıtları", satirlar);
+                lblBilgi.Text = "Kayıtlar kaydedildi: " + Path.GetFileName(dlgKaydet.FileName);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Dosya kaydedilemedi:\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void SunucuFormu_FormClosing(object sender, FormClosingEventArgs e)

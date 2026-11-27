@@ -6,6 +6,8 @@ namespace SohbetUygulamasi.Modeller
         Kabul,
         Reddedildi,
         Genel,
+        Ozel,
+        Duyuru,
         Sistem,
         KullaniciListesi
     }

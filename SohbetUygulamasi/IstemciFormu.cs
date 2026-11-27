@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 using SohbetUygulamasi.Ag;
 using SohbetUygulamasi.Modeller;
+using SohbetUygulamasi.Yardimcilar;
 
 namespace SohbetUygulamasi
 {
@@ -13,6 +15,8 @@ namespace SohbetUygulamasi
         private static readonly Color BenimRengim = Color.FromArgb(41, 98, 255);
         private static readonly Color DigerRengi = Color.FromArgb(39, 120, 70);
         private static readonly Color SistemRengi = Color.FromArgb(120, 120, 120);
+        private static readonly Color OzelRengi = Color.FromArgb(142, 68, 173);
+        private static readonly Color DuyuruRengi = Color.FromArgb(211, 84, 0);
 
         private readonly SohbetIstemcisi istemci = new SohbetIstemcisi();
         private readonly Font normalYazi;
@@ -37,6 +41,8 @@ namespace SohbetUygulamasi
             istemci.MesajGeldi += Istemci_MesajGeldi;
             istemci.BaglantiKoptu += Istemci_BaglantiKoptu;
             FormClosing += IstemciFormu_FormClosing;
+            lstKullanicilar.DoubleClick += LstKullanicilar_DoubleClick;
+            btnGecmisKaydet.Click += BtnGecmisKaydet_Click;
         }
 
         private async void BtnBaglan_Click(object sender, EventArgs e)
@@ -100,6 +106,11 @@ namespace SohbetUygulamasi
             }
 
             Mesaj mesaj = new Mesaj(MesajTuru.Genel, istemci.KullaniciAdi, metin);
+            if (cmbAlici.SelectedIndex > 0)
+            {
+                mesaj.Tur = MesajTuru.Ozel;
+                mesaj.Alici = cmbAlici.SelectedItem.ToString();
+            }
 
             try
             {
@@ -190,14 +201,24 @@ namespace SohbetUygulamasi
         private void KullanicilariGoster(List<string> kullanicilar)
         {
             lstKullanicilar.Items.Clear();
+            string seciliAlici = cmbAlici.SelectedItem == null ? "Herkes" : cmbAlici.SelectedItem.ToString();
+            cmbAlici.Items.Clear();
+            cmbAlici.Items.Add("Herkes");
 
             if (kullanicilar != null)
             {
                 foreach (string ad in kullanicilar)
                 {
                     lstKullanicilar.Items.Add(ad == istemci.KullaniciAdi ? ad + " (sen)" : ad);
+                    if (ad != istemci.KullaniciAdi)
+                    {
+                        cmbAlici.Items.Add(ad);
+                    }
                 }
             }
+
+            int sira = cmbAlici.Items.IndexOf(seciliAlici);
+            cmbAlici.SelectedIndex = sira >= 0 ? sira : 0;
         }
 
         private void MesajYaz(Mesaj mesaj)
@@ -210,6 +231,13 @@ namespace SohbetUygulamasi
                     bool benim = mesaj.Gonderen == istemci.KullaniciAdi;
                     ParcaEkle(mesaj.Gonderen + ": ", benim ? BenimRengim : DigerRengi, kalinYazi);
                     ParcaEkle(mesaj.Metin + Environment.NewLine, Color.Black, normalYazi);
+                    break;
+                case MesajTuru.Ozel:
+                    ParcaEkle("(Özel) " + mesaj.Gonderen + " -> " + mesaj.Alici + ": ", OzelRengi, kalinYazi);
+                    ParcaEkle(mesaj.Metin + Environment.NewLine, OzelRengi, normalYazi);
+                    break;
+                case MesajTuru.Duyuru:
+                    ParcaEkle("[Duyuru] " + mesaj.Metin + Environment.NewLine, DuyuruRengi, kalinYazi);
                     break;
                 default:
                     ParcaEkle("* " + mesaj.Metin + Environment.NewLine, SistemRengi, egikYazi);
@@ -237,6 +265,48 @@ namespace SohbetUygulamasi
             rtbMesajlar.AppendText(metin);
             rtbMesajlar.SelectionStart = rtbMesajlar.TextLength;
             rtbMesajlar.ScrollToCaret();
+        }
+
+        private void LstKullanicilar_DoubleClick(object sender, EventArgs e)
+        {
+            if (lstKullanicilar.SelectedItem == null)
+            {
+                return;
+            }
+
+            string ad = lstKullanicilar.SelectedItem.ToString();
+            int sira = cmbAlici.Items.IndexOf(ad);
+            if (sira > 0)
+            {
+                cmbAlici.SelectedIndex = sira;
+                txtMesaj.Focus();
+            }
+        }
+
+        private void BtnGecmisKaydet_Click(object sender, EventArgs e)
+        {
+            if (rtbMesajlar.TextLength == 0)
+            {
+                MessageBox.Show("Kaydedilecek mesaj yok.", "Bilgi", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            string ad = istemci.KullaniciAdi ?? "istemci";
+            dlgKaydet.FileName = "sohbet_" + ad + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".txt";
+            if (dlgKaydet.ShowDialog() != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                DosyaKaydedici.TxtKaydet(dlgKaydet.FileName, "Sohbet Geçmişi - " + ad, rtbMesajlar.Lines);
+                lblBilgi.Text = "Sohbet geçmişi kaydedildi: " + Path.GetFileName(dlgKaydet.FileName);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Dosya kaydedilemedi:\n" + ex.Message, "Hata", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private void IstemciFormu_FormClosing(object sender, FormClosingEventArgs e)
